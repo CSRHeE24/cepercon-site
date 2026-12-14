@@ -28,7 +28,10 @@
   let renderer;
   try { renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' }); }
   catch (e) { return; }
-  renderer.setPixelRatio(Math.min(devicePixelRatio, mobile ? 1.5 : 1.75));
+  // Resolução adaptativa: começa num valor seguro e sobe/desce conforme o aparelho aguenta
+  const DPR_MAX = Math.min(devicePixelRatio, mobile ? 1.5 : 2), DPR_MIN = .75;
+  let dpr = Math.min(DPR_MAX, mobile ? 1.25 : 1.5);
+  renderer.setPixelRatio(dpr);
   renderer.outputEncoding = THREE.sRGBEncoding;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = .62;
@@ -58,7 +61,8 @@
   sun.position.copy(sunDir).multiplyScalar(140);
   sun.castShadow = true;
   sun.shadow.mapSize.set(mobile ? 1024 : 2048, mobile ? 1024 : 2048);
-  Object.assign(sun.shadow.camera, { left: -50, right: 50, top: 50, bottom: -50, near: 20, far: 320 });
+  // Área coberta pela sombra: quanto menor, mais nítida (cobre galpão, muro e caminhões)
+  Object.assign(sun.shadow.camera, { left: -40, right: 40, top: 40, bottom: -40, near: 40, far: 260 });
   sun.shadow.bias = -.0004; sun.shadow.normalBias = .03;
   scene.add(sun, sun.target);
   scene.add(new THREE.HemisphereLight(0xc9d6ee, 0x5a4a38, .35));
@@ -184,6 +188,57 @@
     }
     crowns.instanceColor.needsUpdate = true;
     scene.add(trunks, crowns);
+  })();
+
+  /* ---- Grama com vento (tufos em volta do canteiro) ---- */
+  const grassTime = { value: 0 };
+  (function grama(){
+    const N = mobile ? 5000 : 16000;
+    // Um tufo = 5 folhas finas em leque
+    const pos = [], col = [], nor = [];
+    for (let b = 0; b < 5; b++) {
+      const a = b / 5 * Math.PI + Math.random() * .3, w = .045, h = .32 + Math.random() * .28, lean = (Math.random() - .5) * .3;
+      const cx = Math.cos(a), cz = Math.sin(a);
+      pos.push(-cx * w, 0, -cz * w, cx * w, 0, cz * w, lean * cz, h, -lean * cx);
+      col.push(.05, .085, .025, .05, .085, .025, .2, .26, .07);
+      nor.push(0, 1, 0, 0, 1, 0, 0, 1, 0); // normal para cima: luz uniforme como grama real
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+    g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
+    const mat = new THREE.MeshStandardMaterial({ vertexColors: true, side: THREE.DoubleSide, roughness: 1, envMapIntensity: .3 });
+    // Vento: entorta a ponta das folhas com ondas que variam pelo terreno
+    mat.onBeforeCompile = sh => {
+      sh.uniforms.uTime = grassTime;
+      sh.vertexShader = 'uniform float uTime;\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+        #ifdef USE_INSTANCING
+          vec2 ip = instanceMatrix[3].xz;
+        #else
+          vec2 ip = vec2(0.0);
+        #endif
+        float sway = sin(uTime * 1.6 + ip.x * .35 + ip.y * .22) * .6 + sin(uTime * 2.7 + ip.x * .9 - ip.y * .4) * .25;
+        transformed.x += sway * .22 * position.y;
+        transformed.z += sway * .12 * position.y;`);
+    };
+    const im = new THREE.InstancedMesh(g, mat, N);
+    const o = new THREE.Object3D(), c = new THREE.Color();
+    let n = 0, tries = 0;
+    // Canteiro de terra: x de -44 a 38, z de -24 a 32 (a grama fica em volta, mais densa perto da borda)
+    while (n < N && tries++ < N * 8) {
+      const x = (Math.random() - .5) * 190 - 3, z = (Math.random() - .5) * 170 + 4;
+      const dx = Math.max(-44 - x, 0, x - 38), dz = Math.max(-24 - z, 0, z - 32), d = Math.hypot(dx, dz);
+      if (d === 0 || Math.random() > Math.exp(-d / 26)) continue;
+      const s = .7 + Math.random() * 1.0;
+      o.position.set(x, 0, z); o.rotation.set(0, Math.random() * 6.3, 0); o.scale.set(s, s * (.8 + Math.random() * .7), s);
+      o.updateMatrix(); im.setMatrixAt(n, o.matrix);
+      c.setHSL(.2 + Math.random() * .07, .3 + Math.random() * .25, .62 + Math.random() * .3); im.setColorAt(n, c);
+      n++;
+    }
+    im.count = n;
+    if (im.instanceColor) im.instanceColor.needsUpdate = true;
+    im.frustumCulled = false;
+    scene.add(im);
   })();
 
   /* ---- Materiais de equipamentos ---- */
@@ -394,21 +449,36 @@
   const easeOut = t => 1 - Math.pow(1 - t, 3);
   // Trajetória da câmera: [momento 0-1, ângulo em radianos, distância, altura, altura do ponto que ela olha]
   const K = [[0, .62, 90, 9, 10], [.12, .55, 70, 16, 4.5], [.45, .15, 50, 13, 4], [.75, -.5, 42, 9, 4], [1, 1.1, 46, 6.5, 5]];
+  // Curva contínua (spline) passando pelos pontos de K: a câmera não freia em cada ponto
   function camAt(t){
-    let i = 0; while (i < K.length - 2 && t > K[i + 1][0]) i++;
-    const a = K[i], b = K[i + 1], k = smooth(clamp((t - a[0]) / (b[0] - a[0]), 0, 1));
-    return [lerp(a[1], b[1], k), lerp(a[2], b[2], k), lerp(a[3], b[3], k), lerp(a[4], b[4], k)];
+    const n = K.length; t = clamp(t, 0, 1);
+    let i = 0; while (i < n - 2 && t > K[i + 1][0]) i++;
+    const p0 = K[Math.max(i - 1, 0)], p1 = K[i], p2 = K[i + 1], p3 = K[Math.min(i + 2, n - 1)];
+    const span = p2[0] - p1[0], u = clamp((t - p1[0]) / span, 0, 1), u2 = u * u, u3 = u2 * u;
+    const out = [];
+    for (let c = 1; c < 5; c++) {
+      const m1 = (p2[c] - p0[c]) / ((p2[0] - p0[0]) || 1) * span;
+      const m2 = (p3[c] - p1[c]) / ((p3[0] - p1[0]) || 1) * span;
+      out.push((2 * u3 - 3 * u2 + 1) * p1[c] + (u3 - 2 * u2 + u) * m1 + (-2 * u3 + 3 * u2) * p2[c] + (u3 - u2) * m2);
+    }
+    return out;
   }
   function resize(){ renderer.setSize(innerWidth, innerHeight, false); camera.aspect = innerWidth / innerHeight; camera.fov = innerWidth < 640 ? 50 : 36; camera.updateProjectionMatrix(); }
   addEventListener('resize', resize); resize();
   const clock = new THREE.Clock(), tip = new THREE.Vector3(), hookP = new THREE.Vector3(), e1 = new THREE.Vector3(), e2 = new THREE.Vector3();
 
+  // Suavização do scroll: com a rolagem com inércia ligada, suaviza menos para não atrasar
+  const AMORT = (typeof lenis !== 'undefined' && lenis) ? .03 : .002;
+  let quadro = 0, parado = 0, mediaDt = 1 / 60, ajusteEm = 0;
+
   function frame(){
     requestAnimationFrame(frame);
     if (document.hidden) return;
-    const dt = Math.min(clock.getDelta(), .05), time = clock.elapsedTime, k = reduce ? 1 : 1 - Math.pow(.002, dt);
+    const dt = Math.min(clock.getDelta(), .05), time = clock.elapsedTime, k = reduce ? 1 : 1 - Math.pow(AMORT, dt);
+    const mexendo = Math.abs(S.story - sp) > 1e-4 || Math.abs(S.cam - sc) > 1e-4 || Math.abs(mx - smx) > 1e-3 || Math.abs(my - smy) > 1e-3;
     sp += (S.story - sp) * k; sc += (S.cam - sc) * k;
-    smx += (mx - smx) * .04; smy += (my - smy) * .04;
+    smx += (mx - smx) * Math.min(1, dt * 2.4); smy += (my - smy) * Math.min(1, dt * 2.4);
+    grassTime.value = time;
     const p = sp;
 
     // Peças: carroceria → içamento → giro → descida
@@ -472,7 +542,25 @@
     vo += (want - vo) * .08;
     if (vo > .002) camera.setViewOffset(innerWidth, innerHeight, -innerWidth * vo, 0, innerWidth, innerHeight); else camera.clearViewOffset();
 
+    // Parado (sem scroll nem peça no ar) por mais de 1,5 s: desenha a 30 quadros/s
+    // para sobrar fôlego para o vidro e o resto da página
+    const ativo = mexendo || trucks.some(T => T.active);
+    parado = ativo ? 0 : parado + dt;
+    quadro++;
+    if (parado > 1.5 && quadro % 2) return;
+
     renderer.render(scene, camera);
+
+    // Resolução adaptativa: mede o tempo médio dos quadros e ajusta a cada ~2 s
+    mediaDt += (dt - mediaDt) * .05;
+    ajusteEm += dt;
+    if (ajusteEm > 2 && parado < 1.5) {
+      ajusteEm = 0;
+      let novo = dpr;
+      if (mediaDt > 1 / 42 && dpr > DPR_MIN) novo = Math.max(DPR_MIN, dpr - .25);        // lento: reduz
+      else if (mediaDt < 1 / 57 && dpr < DPR_MAX) novo = Math.min(DPR_MAX, dpr + .125); // folgado: melhora
+      if (novo !== dpr) { dpr = novo; renderer.setPixelRatio(dpr); renderer.setSize(innerWidth, innerHeight, false); }
+    }
   }
   frame();
 })();

@@ -29,6 +29,27 @@ const smooth = t => t * t * (3 - 2 * t);
 const byId = id => document.getElementById(id);
 
 
+/* ---------- 1b. Rolagem suave (inércia, estilo Apple) ---------- */
+// Usa a biblioteca Lenis. Ajuste "lerp" para mudar a suavidade:
+// menor = mais macio e lento (0.06), maior = mais rápido (0.15).
+let lenis = null;
+if (window.Lenis && !reduce) {
+  lenis = new Lenis({ lerp: 0.085, wheelMultiplier: 0.9, smoothWheel: true });
+  (function raf(t){ lenis.raf(t); requestAnimationFrame(raf); })(performance.now());
+  document.documentElement.classList.add('lenis-on');
+}
+// Links do tipo href="#secao" rolam suavemente até a seção
+document.addEventListener('click', e => {
+  const a = e.target.closest('a[href^="#"]');
+  if (!a) return;
+  const alvo = document.querySelector(a.getAttribute('href'));
+  if (!alvo) return;
+  e.preventDefault();
+  if (lenis) lenis.scrollTo(alvo, { duration: 1.6 });
+  else alvo.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth' });
+});
+
+
 /* ---------- 2. WhatsApp ---------- */
 const waUrl = texto => `https://wa.me/${CONFIG.whatsapp}?text=${encodeURIComponent(texto)}`;
 const msgProduto = nome => CONFIG.mensagens.produto.replace('{produto}', nome);
@@ -285,47 +306,76 @@ const secs = navLinks.map(a => document.querySelector(a.getAttribute('href')));
 //   cam   = posição da câmera na trajetória inteira
 const S = { hero: 0, story: 0, after: 0, cam: 0 };
 
+// Posições das seções medidas uma vez (e de novo quando a página muda de tamanho).
+// Medir durante o scroll obriga o navegador a recalcular o layout e causa travadas.
+const M = {};
+const topo = el => el.getBoundingClientRect().top + scrollY;
+function medir(){
+  M.vh = innerHeight;
+  M.max = document.documentElement.scrollHeight - M.vh;
+  M.sTop = story.offsetTop;
+  M.sLen = story.offsetHeight - M.vh;
+  M.bigTop = topo(big); M.bigH = big.offsetHeight;
+  M.stepsTop = topo(steps); M.stepsH = steps.offsetHeight;
+  M.secs = secs.map(s => s ? topo(s) : Infinity);
+}
+
+// Guarda o último estado aplicado, para só mexer no que mudou
+const ultimo = { lit: -1, steps: -1, nav: -2, shrink: null, heroOff: null };
+
 function onScroll(){
-  const y = scrollY, vh = innerHeight, max = document.documentElement.scrollHeight - vh;
+  const y = scrollY, vh = M.vh;
 
   // Barra fina no topo e menu que encolhe
-  prog.style.transform = `scaleX(${max > 0 ? y / max : 0})`;
-  header.classList.toggle('shrink', y > 60);
+  prog.style.transform = `scaleX(${M.max > 0 ? y / M.max : 0})`;
+  const shrink = y > 60;
+  if (shrink !== ultimo.shrink) { header.classList.toggle('shrink', shrink); ultimo.shrink = shrink; }
 
-  // Primeira tela: título encolhe, some e desfoca
+  // Primeira tela: título encolhe, some e desfoca (só enquanto está visível)
   const h = clamp(y / (vh * .8), 0, 1);
   S.hero = h;
-  heroIn.style.transform = `translateY(${-h * 80}px) scale(${1 - h * .12})`;
-  heroIn.style.opacity = 1 - h * 1.2;
-  heroIn.style.filter = `blur(${h * 10}px)`;
+  const heroOff = h >= 1;
+  if (!heroOff) {
+    heroIn.style.transform = `translate3d(0,${-h * 80}px,0) scale(${1 - h * .12})`;
+    heroIn.style.opacity = 1 - h * 1.2;
+    heroIn.style.filter = h > .01 ? `blur(${(h * 10).toFixed(1)}px)` : 'none';
+  }
+  if (heroOff !== ultimo.heroOff) { heroIn.style.visibility = heroOff ? 'hidden' : ''; ultimo.heroOff = heroOff; }
 
   // Montagem 3D
-  const sTop = story.offsetTop, sLen = story.offsetHeight - vh;
-  S.story = clamp((y - sTop) / sLen, 0, 1);
-  introM.style.opacity = clamp(1 - S.story * 14, 0, 1) * clamp((y - sTop + vh * .6) / (vh * .6), 0, 1);
-  introM.style.transform = `translateY(${-S.story * 300}px)`;
-  S.after = clamp((y - (sTop + sLen)) / Math.max(max - (sTop + sLen), 1), 0, 1);
+  S.story = clamp((y - M.sTop) / M.sLen, 0, 1);
+  introM.style.opacity = clamp(1 - S.story * 14, 0, 1) * clamp((y - M.sTop + vh * .6) / (vh * .6), 0, 1);
+  introM.style.transform = `translate3d(0,${-S.story * 300}px,0)`;
+  const fimMontagem = M.sTop + M.sLen;
+  S.after = clamp((y - fimMontagem) / Math.max(M.max - fimMontagem, 1), 0, 1);
   S.cam = h * .12 + S.story * .63 + S.after * .25;
   // Depois da montagem o fundo escurece um pouco para os textos se destacarem
-  shade.style.opacity = clamp((y - (sTop + sLen) + vh * .3) / (vh * .8), 0, 1) * .7;
+  shade.style.opacity = clamp((y - fimMontagem + vh * .3) / (vh * .8), 0, 1) * .7;
 
   // Quem somos: palavras acendem conforme o texto sobe
-  const br = big.getBoundingClientRect();
-  const wp = clamp((vh * .85 - br.top) / (br.height + vh * .35), 0, 1);
+  const wp = clamp((y + vh * .85 - M.bigTop) / (M.bigH + vh * .35), 0, 1);
   const nLit = Math.floor(wp * words.length * 1.05);
-  words.forEach((w, i) => w.classList.toggle('lit', i < nLit));
+  if (nLit !== ultimo.lit) { words.forEach((w, i) => w.classList.toggle('lit', i < nLit)); ultimo.lit = nLit; }
 
   // Processo: linha que se preenche e bolinhas que acendem
-  const r = steps.getBoundingClientRect();
-  const fill = clamp((vh * .75 - r.top) / (r.height + vh * .2), 0, 1);
-  rail.style.setProperty('--fill', fill);
-  stepEls.forEach((s, i) => s.classList.toggle('lit', fill >= i / 4 + .05));
+  const fill = clamp((y + vh * .75 - M.stepsTop) / (M.stepsH + vh * .2), 0, 1);
+  rail.style.setProperty('--fill', fill.toFixed(4));
+  const nSteps = stepEls.length ? [...stepEls].filter((s, i) => fill >= i / 4 + .05).length : 0;
+  if (nSteps !== ultimo.steps) { stepEls.forEach((s, i) => s.classList.toggle('lit', i < nSteps)); ultimo.steps = nSteps; }
 
   // Menu: marca a seção visível
   let cur = -1;
-  secs.forEach((s, i) => { if (s && s.getBoundingClientRect().top < vh * .45) cur = i; });
-  navLinks.forEach((a, i) => a.classList.toggle('on', i === cur));
+  M.secs.forEach((t, i) => { if (t - y < vh * .45) cur = i; });
+  if (cur !== ultimo.nav) { navLinks.forEach((a, i) => a.classList.toggle('on', i === cur)); ultimo.nav = cur; }
 }
-addEventListener('scroll', onScroll, { passive: true });
-addEventListener('resize', onScroll);
+
+// Atualiza no máximo uma vez por quadro
+let agendado = false;
+const pedirScroll = () => { if (!agendado) { agendado = true; requestAnimationFrame(() => { agendado = false; onScroll(); }); } };
+addEventListener('scroll', pedirScroll, { passive: true });
+addEventListener('resize', () => { medir(); pedirScroll(); });
+// Remede quando fontes e imagens terminam de carregar (mudam a altura da página)
+new ResizeObserver(() => { medir(); pedirScroll(); }).observe(document.body);
+addEventListener('load', () => { medir(); onScroll(); });
+medir();
 onScroll();
