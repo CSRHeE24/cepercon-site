@@ -37,8 +37,19 @@
     const lineM = new THREE.LineBasicMaterial({ color: 0xffb300 });
 
     // Ajuda: UV do box em metros (textura não estica)
-    function boxG(w, h, dd){ const g = new THREE.BoxGeometry(w, h, dd), uv = g.attributes.uv, dims = [[dd, h], [dd, h], [w, dd], [w, dd], [w, h], [w, h]];
-      for (let f = 0; f < 6; f++) for (let v = 0; v < 4; v++) { const i = f * 4 + v; uv.setXY(i, uv.getX(i) * dims[f][0] / 1.6, uv.getY(i) * dims[f][1] / 1.6); } return g; }
+    // Caixa com bordas chanfradas e textura em metros
+    function boxG(w, h, dd){
+      const rr = Math.min(.025, Math.min(w, h, dd) * .2);
+      const g = (THREE.RoundedBoxGeometry && rr > .004) ? new THREE.RoundedBoxGeometry(w, h, dd, 2, rr) : new THREE.BoxGeometry(w, h, dd);
+      const p = g.attributes.position, n = g.attributes.normal, uv = g.attributes.uv;
+      for (let i = 0; i < p.count; i++) {
+        const ax = Math.abs(n.getX(i)), ay = Math.abs(n.getY(i)), az = Math.abs(n.getZ(i));
+        if (ax >= ay && ax >= az) uv.setXY(i, p.getZ(i) / 1.6, p.getY(i) / 1.6);
+        else if (ay >= az) uv.setXY(i, p.getX(i) / 1.6, p.getZ(i) / 1.6);
+        else uv.setXY(i, p.getX(i) / 1.6, p.getY(i) / 1.6);
+      }
+      return g;
+    }
     const B = (w, h, dd, m, px, py, pz, p) => { const me = new THREE.Mesh(boxG(w, h, dd), m); me.position.set(px, py, pz); me.castShadow = me.receiveShadow = true; p.add(me); return me; };
     const EXT = (pts, depth, m, p, holes) => { const sh = new THREE.Shape(pts.map(q => new THREE.Vector2(q[0], q[1]))); (holes || []).forEach(h => sh.holes.push(h));
       const g = new THREE.ExtrudeGeometry(sh, { depth, bevelEnabled: true, bevelThickness: .008, bevelSize: .008, bevelSegments: 1, curveSegments: 28 });

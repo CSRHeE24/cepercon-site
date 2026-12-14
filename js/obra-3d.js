@@ -18,6 +18,7 @@
      "Canteiro"                   contêiner com logo, paletes, cones
      "Galpão"                     tamanho da obra e peças de cada etapa
      "Equipe"                     operários
+     "Pós-processamento"          oclusão de ambiente, brilho e cor (objeto AJUSTE)
      "Trajetória da câmera"       a lista K define o caminho da câmera:
                                   [momento 0-1, ângulo, distância, altura, altura do alvo]
    ===================================================================== */
@@ -40,13 +41,14 @@
   const maxAniso = renderer.capabilities.getMaxAnisotropy();
 
   const scene = new THREE.Scene();
-  const camera = new THREE.PerspectiveCamera(36, 1, .3, 20000);
+  // near/far mais justos = profundidade mais precisa para a oclusão de ambiente
+  const camera = new THREE.PerspectiveCamera(36, 1, 1, 3200);
   const UP = new THREE.Vector3(0, 1, 0);
 
   /* ---- Céu e sol ---- */
   const sunDir = new THREE.Vector3().setFromSphericalCoords(1, THREE.MathUtils.degToRad(90 - 13), THREE.MathUtils.degToRad(25));
   if (THREE.Sky) {
-    const sky = new THREE.Sky(); sky.scale.setScalar(9000);
+    const sky = new THREE.Sky(); sky.scale.setScalar(2600);
     const u = sky.material.uniforms;
     u.turbidity.value = 3.2; u.rayleigh.value = 2.6; u.mieCoefficient.value = .004; u.mieDirectionalG.value = .88;
     u.sunPosition.value.copy(sunDir);
@@ -106,10 +108,17 @@
   const concrete2 = new THREE.MeshStandardMaterial({ map: concTex, bumpMap: concBump, bumpScale: .008, roughness: .97, color: 0xd9d1c4, envMapIntensity: .25 });
   const roofM = new THREE.MeshStandardMaterial({ color: 0x1f8a5a, metalness: .5, roughness: .42, bumpMap: ribTex, bumpScale: .05, envMapIntensity: .9 });
 
+  // Caixa de concreto com bordas chanfradas (como peça real) e textura em metros (não estica)
   function boxGeo(w, h, d){
-    const g = new THREE.BoxGeometry(w, h, d), uv = g.attributes.uv, S2 = 3.2;
-    const dims = [[d, h], [d, h], [w, d], [w, d], [w, h], [w, h]];
-    for (let f = 0; f < 6; f++) for (let v = 0; v < 4; v++) { const i = f * 4 + v; uv.setXY(i, uv.getX(i) * dims[f][0] / S2, uv.getY(i) * dims[f][1] / S2); }
+    const r = Math.min(.035, Math.min(w, h, d) * .22);
+    const g = (THREE.RoundedBoxGeometry && r > .004) ? new THREE.RoundedBoxGeometry(w, h, d, 2, r) : new THREE.BoxGeometry(w, h, d);
+    const p = g.attributes.position, n = g.attributes.normal, uv = g.attributes.uv, S2 = 3.2;
+    for (let i = 0; i < p.count; i++) {
+      const ax = Math.abs(n.getX(i)), ay = Math.abs(n.getY(i)), az = Math.abs(n.getZ(i));
+      if (ax >= ay && ax >= az) uv.setXY(i, p.getZ(i) / S2, p.getY(i) / S2);
+      else if (ay >= az) uv.setXY(i, p.getX(i) / S2, p.getZ(i) / S2);
+      else uv.setXY(i, p.getX(i) / S2, p.getY(i) / S2);
+    }
     return g;
   }
   const gcache = {};
@@ -463,13 +472,74 @@
     }
     return out;
   }
-  function resize(){ renderer.setSize(innerWidth, innerHeight, false); camera.aspect = innerWidth / innerHeight; camera.fov = innerWidth < 640 ? 50 : 36; camera.updateProjectionMatrix(); }
+  /* ---- Pós-processamento (acabamento de cinema) ----
+     1. Render da cena com antisserrilhado
+     2. Oclusão de ambiente (SAO): escurece cantos e encontros entre peças
+     3. Brilho (bloom) suave só nos pontos mais claros
+     4. Tratamento de cor: contraste, tom quente/frio, vinheta e grão
+     Se a biblioteca não carregar, a cena é desenhada do jeito simples. */
+  const AJUSTE = {
+    // Valores calibrados: mais intensidade ou raio = manchas escuras borradas
+    oclusao: { saoIntensity: .012, saoScale: 12, saoKernelRadius: 6, saoBias: 1.4, saoBlurRadius: 3, saoBlurStdDev: 1.5, saoBlurDepthCutoff: .001 },
+    brilho: { forca: .16, raio: .55, limite: .9 },
+  };
+  const GradeShader = {
+    uniforms: { tDiffuse: { value: null }, uTime: { value: 0 }, uRes: { value: new THREE.Vector2(1, 1) } },
+    vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+    fragmentShader: `
+      uniform sampler2D tDiffuse; uniform float uTime; uniform vec2 uRes; varying vec2 vUv;
+      void main(){
+        vec3 c = texture2D(tDiffuse, vUv).rgb;
+        float l = dot(c, vec3(.2126, .7152, .0722));
+        c = mix(vec3(l), c, 1.07);                                      // saturação
+        c += vec3(.010, .005, -.008) * smoothstep(.25, .9, l);          // luzes mais quentes
+        c += vec3(-.004, .0, .010) * (1.0 - smoothstep(.0, .3, l));     // sombras levemente frias
+        vec2 d = vUv - .5; c *= 1.0 - dot(d, d) * .32;                  // vinheta
+        c = LinearTosRGB(vec4(max(c, 0.0), 1.0)).rgb;
+        c = c * 1.04 - .012;                                            // contraste
+        float n = fract(sin(dot(vUv * uRes + fract(uTime) * 91.7, vec2(12.9898, 78.233))) * 43758.5453);
+        c += (n - .5) * .016;                                           // grão de filme
+        gl_FragColor = vec4(c, 1.0);
+      }`,
+  };
+  let composer = null, saoPass = null, bloomPass = null, gradePass = null;
+  try {
+    if (THREE.EffectComposer && THREE.RenderPass && THREE.ShaderPass) {
+      const tam = renderer.getDrawingBufferSize(new THREE.Vector2());
+      const rt = (renderer.capabilities.isWebGL2 && THREE.WebGLMultisampleRenderTarget)
+        ? new THREE.WebGLMultisampleRenderTarget(tam.x, tam.y, { format: THREE.RGBAFormat }) : undefined;
+      if (rt) rt.samples = 4;
+      composer = new THREE.EffectComposer(renderer, rt);
+      composer.addPass(new THREE.RenderPass(scene, camera));
+      if (THREE.SAOPass && !mobile) {
+        saoPass = new THREE.SAOPass(scene, camera, false, true);
+        Object.assign(saoPass.params, AJUSTE.oclusao);
+        composer.addPass(saoPass);
+      }
+      if (THREE.UnrealBloomPass) {
+        bloomPass = new THREE.UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), AJUSTE.brilho.forca, AJUSTE.brilho.raio, AJUSTE.brilho.limite);
+        composer.addPass(bloomPass);
+      }
+      gradePass = new THREE.ShaderPass(GradeShader);
+      composer.addPass(gradePass);
+    }
+  } catch (e) { composer = null; }
+  // Acesso pelo console do navegador para testar ajustes (ex.: OBRA3D.sao.params.saoIntensity = .06)
+  window.OBRA3D = { sao: saoPass, brilho: bloomPass, cor: gradePass, renderer };
+
+  function resize(){
+    renderer.setSize(innerWidth, innerHeight, false);
+    camera.aspect = innerWidth / innerHeight; camera.fov = innerWidth < 640 ? 50 : 36; camera.updateProjectionMatrix();
+    if (composer) { composer.setPixelRatio(dpr); composer.setSize(innerWidth, innerHeight); gradePass.uniforms.uRes.value.set(innerWidth, innerHeight); }
+  }
   addEventListener('resize', resize); resize();
   const clock = new THREE.Clock(), tip = new THREE.Vector3(), hookP = new THREE.Vector3(), e1 = new THREE.Vector3(), e2 = new THREE.Vector3();
 
   // Suavização do scroll: com a rolagem com inércia ligada, suaviza menos para não atrasar
   const AMORT = (typeof lenis !== 'undefined' && lenis) ? .03 : .002;
   let quadro = 0, parado = 0, mediaDt = 1 / 60, ajusteEm = 0;
+  // Oclusão de ambiente só com a página parada (custa caro durante o scroll); entra e sai suave
+  let aoPermitido = !!saoPass, aoK = 0;
 
   function frame(){
     requestAnimationFrame(frame);
@@ -542,14 +612,19 @@
     vo += (want - vo) * .08;
     if (vo > .002) camera.setViewOffset(innerWidth, innerHeight, -innerWidth * vo, 0, innerWidth, innerHeight); else camera.clearViewOffset();
 
-    // Parado (sem scroll nem peça no ar) por mais de 1,5 s: desenha a 30 quadros/s
+    // Parado (sem scroll nem mouse) por mais de 1,5 s: desenha a 30 quadros/s
     // para sobrar fôlego para o vidro e o resto da página
-    const ativo = mexendo || trucks.some(T => T.active);
-    parado = ativo ? 0 : parado + dt;
+    parado = mexendo ? 0 : parado + dt;
     quadro++;
     if (parado > 1.5 && quadro % 2) return;
 
-    renderer.render(scene, camera);
+    if (saoPass) {
+      aoK += ((aoPermitido && parado > .25 ? 1 : 0) - aoK) * Math.min(1, dt * 5);
+      saoPass.enabled = aoK > .02;
+      saoPass.params.saoIntensity = AJUSTE.oclusao.saoIntensity * aoK;
+    }
+    if (composer) { gradePass.uniforms.uTime.value = time; composer.render(dt); }
+    else renderer.render(scene, camera);
 
     // Resolução adaptativa: mede o tempo médio dos quadros e ajusta a cada ~2 s
     mediaDt += (dt - mediaDt) * .05;
@@ -557,9 +632,10 @@
     if (ajusteEm > 2 && parado < 1.5) {
       ajusteEm = 0;
       let novo = dpr;
-      if (mediaDt > 1 / 42 && dpr > DPR_MIN) novo = Math.max(DPR_MIN, dpr - .25);        // lento: reduz
-      else if (mediaDt < 1 / 57 && dpr < DPR_MAX) novo = Math.min(DPR_MAX, dpr + .125); // folgado: melhora
-      if (novo !== dpr) { dpr = novo; renderer.setPixelRatio(dpr); renderer.setSize(innerWidth, innerHeight, false); }
+      if (mediaDt > 1 / 42 && aoPermitido) { aoPermitido = false; mediaDt = 1 / 60; }   // lento: 1º tira a oclusão
+      else if (mediaDt > 1 / 42 && dpr > DPR_MIN) novo = Math.max(DPR_MIN, dpr - .25);                  // depois reduz a resolução
+      else if (mediaDt < 1 / 57 && dpr < DPR_MAX) novo = Math.min(DPR_MAX, dpr + .125);                 // folgado: melhora
+      if (novo !== dpr) { dpr = novo; renderer.setPixelRatio(dpr); resize(); }
     }
   }
   frame();
