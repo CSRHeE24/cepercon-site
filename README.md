@@ -16,16 +16,58 @@ Site institucional da **Cepercon Pré-Moldados** (Imbuia/SC): estruturas pré-mo
 ## Estrutura
 
 ```
-index.html                  página única (HTML, CSS e JS)
+index.html                estrutura da página e textos fixos das seções
+css/
+  style.css               visual (cores, tamanhos, animações), com índice no topo
+js/
+  config.js               ← CONTEÚDO EDITÁVEL: contatos, produtos, obras, legendas
+  site.js                 interações (menu, carrossel, formulário, scroll)
+  obra-3d.js              animação 3D da obra no fundo
+  produtos-3d.js          imagens 3D dos produtos
 assets/
-  logo-dark.png             logo para fundo escuro (usado no site)
-  logo-light.png            logo para fundo claro
-  logo-mark.png             símbolo (ícone da aba)
-  logo-original.png         arquivo original enviado
-  obras/                    fotos do carrossel de obras
+  logo-dark.png           logo para fundo escuro (usado no site)
+  logo-light.png          logo para fundo claro
+  logo-mark.png           símbolo (ícone da aba)
+  logo-original.png       arquivo original enviado
+  obras/                  fotos do carrossel de obras
 prompt-melhorias-vendas.md  próximos passos (funções de vendas)
 .claude/serve.ps1           servidor local para pré-visualizar
 ```
+
+## Onde editar cada coisa
+
+| Quero mudar… | Arquivo | Onde |
+|---|---|---|
+| Número do WhatsApp, telefone, Instagram | `js/config.js` | bloco **Contato** |
+| Mensagem que abre no WhatsApp | `js/config.js` | bloco **Mensagens** |
+| Produtos (nome, texto, imagem 3D) | `js/config.js` | lista **produtos** — uma linha por produto |
+| Obras do carrossel | `js/config.js` | lista **obras** — uma linha por obra; foto em `assets/obras/` |
+| Legendas da montagem 3D | `js/config.js` | lista **etapas** e **etapaFinal** |
+| Palavras azuis do "Quem somos" | `js/config.js` | lista **destaques** |
+| Título, frase e botões da abertura | `index.html` | comentário `SEÇÃO: ABERTURA` |
+| Texto do "Quem somos" e os números | `index.html` | comentário `SEÇÃO: QUEM SOMOS` |
+| Diferenciais, Processo, Contato, Rodapé | `index.html` | comentário `SEÇÃO: …` de cada um |
+| Itens do menu | `index.html` | comentário `SEÇÃO: MENU DO TOPO` |
+| Cores do site inteiro | `css/style.css` | bloco **1. CORES, FONTES E MEDIDAS** |
+| Visual de uma seção | `css/style.css` | use o índice no topo do arquivo |
+| Horário do sol, câmera, caminhões | `js/obra-3d.js` | o cabeçalho do arquivo diz onde |
+| Formato das peças nas imagens 3D | `js/produtos-3d.js` | função com o nome da peça |
+
+### Exemplos
+
+Adicionar uma obra ao carrossel: salve a foto em `assets/obras/` e acrescente uma linha na lista `obras` do `js/config.js`:
+
+```js
+{ tipo: 'Galpão', titulo: 'Galpão industrial', local: 'Ituporanga/SC', data: 'Jan 2027', icone: 'galpao', img: 'assets/obras/galpao-ituporanga.jpg', link: 'https://www.instagram.com/p/...' },
+```
+
+Adicionar um produto: acrescente uma linha na lista `produtos` (o cartão, o botão de orçamento e a opção do formulário aparecem sozinhos):
+
+```js
+{ nome: 'Mourões', modelo: 'pilar', texto: 'Mourões de concreto para cercas rurais e urbanas', alt: 'Mourões de concreto' },
+```
+
+> Em `config.js`, textos ficam entre aspas simples e cada linha da lista termina com vírgula. Se algo parar de aparecer depois de uma edição, confira essas duas coisas primeiro.
 
 ## Rodar localmente
 
@@ -37,12 +79,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .claude/serve.ps1
 
 e abra http://localhost:8080.
 
-## Editar conteúdo
-
-- **Obras do carrossel:** lista `OBRAS` no `index.html` (campo `img` aponta para `assets/obras/...`).
-- **Produtos:** seção `<!-- PRODUTOS -->`; cada imagem 3D é escolhida pelo atributo `data-model`.
-- **WhatsApp:** constante `WA` no `index.html`.
-
 ## Publicar
 
-Qualquer hospedagem estática serve (GitHub Pages, Netlify, Vercel, Cloudflare Pages): envie `index.html` e a pasta `assets/`.
+O site é publicado pelo GitHub Pages: tudo que é enviado para a branch `main` vai ao ar em 1 a 2 minutos.
+Em outra hospedagem estática (Netlify, Vercel, Cloudflare Pages), envie `index.html` e as pastas `css/`, `js/` e `assets/`.
