@@ -15,6 +15,7 @@
                                     20. Simulador de galpão
                                     21. Visite a fábrica (mapa)
                                     22. Barra fixa do celular
+                                    23. Legenda da montagem no celular
 
    Para trocar as cores do site inteiro, mude só o bloco 1.
    ===================================================================== */
@@ -1994,5 +1995,55 @@ footer {
 
   footer {
     padding-bottom: 100px;
+  }
+}
+
+/* =====================================================================
+   23. LEGENDA DA MONTAGEM NO CELULAR (compacta, para não tapar a obra)
+   Mostra o texto da etapa por alguns segundos e depois recolhe;
+   um toque na legenda mostra o texto de novo.
+   ===================================================================== */
+@media (max-width:640px) {
+  .stick {
+    padding-bottom: calc(12px + env(safe-area-inset-bottom));
+  }
+
+  .cap {
+    padding: 14px 16px 12px;
+    border-radius: 22px;
+    cursor: pointer;
+  }
+
+  .cap .k {
+    font-size: .66rem;
+  }
+
+  .cap h3 {
+    font-size: 1.2rem;
+    margin: 6px 0 0;
+  }
+
+  .cap p {
+    font-size: .86rem;
+    line-height: 1.4;
+    margin-top: 6px;
+    max-height: 4.4em;
+    overflow: hidden;
+    transition: max-height .5s var(--ease), opacity .4s var(--ease), margin .5s var(--ease);
+  }
+
+  .cap.mini p {
+    max-height: 0;
+    opacity: 0;
+    margin-top: 0;
+  }
+
+  .cap .bar {
+    margin-top: 10px;
+    height: 3px;
+  }
+
+  .intro-m h2 {
+    font-size: 1.9rem;
   }
 }

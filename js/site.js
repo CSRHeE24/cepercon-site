@@ -392,9 +392,23 @@ function setChapter(i){
       cap.classList.remove('done');
     }
     capBody.classList.remove('out');
+    mostrarTextoEtapa();
   }, 260);
   dotEls.forEach((d, k) => d.classList.toggle('on', k === Math.min(i, ETAPAS.length - 1)));
 }
+// No celular a legenda é compacta: o texto aparece a cada etapa nova e recolhe
+// depois de alguns segundos para não tapar a obra. Um toque mostra de novo.
+const celular = matchMedia('(max-width: 640px)');
+let recolherTimer;
+function mostrarTextoEtapa(){
+  cap.classList.remove('mini');
+  clearTimeout(recolherTimer);
+  if (celular.matches) recolherTimer = setTimeout(() => cap.classList.add('mini'), 3200);
+}
+cap.addEventListener('click', () => {
+  if (cap.classList.contains('mini')) mostrarTextoEtapa(); else if (celular.matches) cap.classList.add('mini');
+});
+
 // fracao = 0 a 1 (quanto da obra já foi montado)
 function setObraProgresso(fracao){ capBar.style.width = (fracao * 100) + '%'; }
 setChapter(0);
@@ -439,8 +453,10 @@ function onScroll(){
   prog.style.transform = `scaleX(${M.max > 0 ? y / M.max : 0})`;
   const shrink = y > 60;
   if (shrink !== ultimo.shrink) { header.classList.toggle('shrink', shrink); ultimo.shrink = shrink; }
-  // Barra do celular aparece depois da primeira tela
-  const barra = y > vh * .6;
+  // Barra do celular aparece depois da primeira tela, mas some durante a montagem 3D
+  // (lá a legenda já ocupa a parte de baixo)
+  const naMontagem = y > M.sTop - vh * .3 && y < M.sTop + M.sLen + vh * .15;
+  const barra = y > vh * .6 && !naMontagem;
   if (barra !== ultimo.barra) { mbar.classList.toggle('show', barra); ultimo.barra = barra; }
 
   // Primeira tela: título encolhe, some e desfoca (só enquanto está visível)

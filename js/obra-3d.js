@@ -610,7 +610,9 @@
     camera.lookAt(0, ly, 3);
     const want = innerWidth > 1000 ? clamp((S.hero - .5) * 2, 0, 1) * .14 * (1 - S.after) : 0;
     vo += (want - vo) * .08;
-    if (vo > .002) camera.setViewOffset(innerWidth, innerHeight, -innerWidth * vo, 0, innerWidth, innerHeight); else camera.clearViewOffset();
+    // No celular (tela em pé) a obra sobe um pouco no quadro, longe da legenda de baixo
+    const vy = innerWidth < 640 && innerHeight > innerWidth ? innerHeight * .07 * clamp(S.story * 10, 0, 1) * (1 - S.after) : 0;
+    if (vo > .002 || vy > 1) camera.setViewOffset(innerWidth, innerHeight, -innerWidth * vo, vy, innerWidth, innerHeight); else camera.clearViewOffset();
 
     // Parado (sem scroll nem mouse) por mais de 1,5 s: desenha a 30 quadros/s
     // para sobrar fôlego para o vidro e o resto da página
