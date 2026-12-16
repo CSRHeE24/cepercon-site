@@ -404,7 +404,8 @@ header.shrink .logo-img {
   letter-spacing: -.05em;
   line-height: .92;
   margin: 26px auto 24px;
-  text-shadow: 0 8px 40px rgba(0,0,0,.35);
+  /* sombra pelo formato das letras (text-shadow era cortado pela animação e virava um retângulo) */
+  filter: drop-shadow(0 8px 26px rgba(0,0,0,.32));
 }
 
 .hero h1 .ln {

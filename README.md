@@ -73,6 +73,8 @@ Adicionar um produto: acrescente uma linha na lista `produtos` (o cartão, o bot
 { nome: 'Mourões', modelo: 'pilar', texto: 'Mourões de concreto para cercas rurais e urbanas', alt: 'Mourões de concreto' },
 ```
 
+> Depois de editar CSS ou JS, troque o número `?v=...` nos links do `index.html` (no `<head>` e no fim da página). Assim, quem já visitou o site recebe a versão nova na hora, em vez de esperar o cache do navegador.
+
 > Em `config.js`, textos ficam entre aspas simples e cada linha da lista termina com vírgula. Se algo parar de aparecer depois de uma edição, confira essas duas coisas primeiro.
 
 ## Rodar localmente
