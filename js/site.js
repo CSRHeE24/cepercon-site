@@ -190,8 +190,8 @@ track.innerHTML = CONFIG.obras.map((o, i) => {
     <div class="info glass lq thick">
       <span class="tag">${String(i + 1).padStart(2, '0')} · ${o.tipo}</span>
       <h3>${o.titulo}</h3>
-      <div class="meta">${o.local} · ${o.data}</div>
-      <a class="ig" href="${o.link}" target="_blank" rel="noopener">${o.video ? 'Ver vídeo' : 'Ver fotos'} no Instagram ↗</a>
+      <div class="meta">${[o.local, o.data].filter(Boolean).join(' · ')}</div>
+      <a class="ig" href="${o.link}" target="_blank" rel="noopener">${o.video ? 'Ver vídeo' : 'Ver fotos'} no ${o.fonte || 'Instagram'} ↗</a>
     </div>
   </article>`;
 }).join('');

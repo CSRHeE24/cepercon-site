@@ -89,19 +89,23 @@ const CONFIG = {
   /* ---------- Obras do carrossel ---------- */
   // tipo:   etiqueta pequena (ex.: Galpão, Muros)
   // titulo: nome da obra
-  // local, data: aparecem embaixo do título
+  // local, data: aparecem embaixo do título (pode deixar '' se não souber)
   // img:    foto em assets/obras/ (deixe '' para mostrar "Foto em breve")
   // pos:    (opcional) que parte da foto mostrar, ex.: '50% 60%'
   // icone:  desenho usado quando não há foto: galpao, estrutura, muro, caminhao
-  // link:   post do Instagram (pode usar outro endereço)
+  // link:   onde a pessoa vê mais (perfil do Google, post do Instagram...)
+  // fonte:  nome do lugar do link, aparece em "Ver no ..." (Google, Instagram)
   // video:  true se o link for um vídeo (mostra o botão de play)
+  // Fotos com "g-" no nome vieram do Perfil da Empresa no Google (enviadas pela Cepercon).
   obras: [
-    { tipo: 'Galpão',    titulo: 'Galpão de armazenagem',      local: 'Imbuia/SC',          data: 'Dez 2023', icone: 'galpao',    img: 'assets/obras/galpao.jpg', pos: '50% 60%', link: 'https://www.instagram.com/ceperconpremoldados/p/C1KCxePuRiS/' },
-    { tipo: 'Estrutura', titulo: 'Estrutura com mezanino',     local: 'Centro · Imbuia/SC', data: 'Jun 2024', icone: 'estrutura', img: 'assets/obras/estrutura-mezanino.jpg', link: 'https://www.instagram.com/ceperconpremoldados/p/C8rsAzFOXcR/' },
-    { tipo: 'Contenção', titulo: 'Muro de contenção',          local: 'Santa Catarina',     data: 'Ago 2026', icone: 'muro',      img: 'assets/obras/muro-contencao.jpg', link: 'https://www.instagram.com/ceperconpremoldados/reel/DcZCxJOxTqJ/', video: true },
-    { tipo: 'Muros',     titulo: 'Muro de painéis altos',      local: 'Santa Catarina',     data: 'Jul 2026', icone: 'muro',      img: 'assets/obras/muro-paineis.jpg', link: 'https://www.instagram.com/ceperconpremoldados/reel/Dav9zzbJWos/', video: true },
-    { tipo: 'Montagem',  titulo: 'Entrega de vigas e pilares', local: 'Santa Catarina',     data: 'Jul 2026', icone: 'caminhao',  img: 'assets/obras/entrega-vigas.jpg', link: 'https://www.instagram.com/ceperconpremoldados/reel/DaVHLJ4xXFM/', video: true },
-    { tipo: 'Frota',     titulo: 'Caminhão munck próprio',     local: 'Imbuia/SC',          data: 'Jan 2024', icone: 'caminhao',  img: 'assets/obras/caminhao-munck.jpg', link: 'https://www.instagram.com/ceperconpremoldados/reel/C2M9bjIOCRW/', video: true },
+    { tipo: 'Galpão',     titulo: 'Galpão com fechamento em placas', local: '',                   data: 'Ago 2023', icone: 'galpao',    img: 'assets/obras/g-galpao-placas.jpg', fonte: 'Google', link: 'https://maps.google.com/?cid=9657252183214477113' },
+    { tipo: 'Estrutura',  titulo: 'Estrutura com mezanino',          local: 'Centro · Imbuia/SC', data: 'Jun 2024', icone: 'estrutura', img: 'assets/obras/g-estrutura-mezanino.jpg', pos: '45% 50%', fonte: 'Google', link: 'https://maps.google.com/?cid=9657252183214477113' },
+    { tipo: 'Montagem',   titulo: 'Montagem de galpão',              local: '',                   data: 'Jan 2022', icone: 'estrutura', img: 'assets/obras/g-montagem-galpao.jpg', pos: '60% 50%', fonte: 'Google', link: 'https://maps.google.com/?cid=9657252183214477113' },
+    { tipo: 'Edificação', titulo: 'Prédio de dois pavimentos',       local: '',                   data: 'Fev 2026', icone: 'estrutura', img: 'assets/obras/g-predio-dois-pavimentos.jpg', pos: '50% 88%', fonte: 'Google', link: 'https://maps.google.com/?cid=9657252183214477113', video: true },
+    { tipo: 'Montagem',   titulo: 'Içamento com caminhão munck',     local: '',                   data: 'Jan 2022', icone: 'caminhao',  img: 'assets/obras/g-icamento-munck.jpg', pos: '62% 50%', fonte: 'Google', link: 'https://maps.google.com/?cid=9657252183214477113' },
+    { tipo: 'Placas',     titulo: 'Fechamento lateral em placas',    local: '',                   data: 'Fev 2026', icone: 'muro',      img: 'assets/obras/g-fechamento-placas.jpg', pos: '50% 62%', fonte: 'Google', link: 'https://maps.google.com/?cid=9657252183214477113', video: true },
+    { tipo: 'Galpão',     titulo: 'Galpão de armazenagem',           local: 'Imbuia/SC',          data: 'Dez 2023', icone: 'galpao',    img: 'assets/obras/galpao.jpg', pos: '50% 60%', fonte: 'Instagram', link: 'https://www.instagram.com/ceperconpremoldados/p/C1KCxePuRiS/' },
+    { tipo: 'Estrutura',  titulo: 'Pórticos de galpão',              local: '',                   data: 'Jan 2022', icone: 'estrutura', img: 'assets/obras/g-estrutura-galpao.jpg', pos: '55% 50%', fonte: 'Google', link: 'https://maps.google.com/?cid=9657252183214477113' },
   ],
 
   /* ---------- Legendas da montagem 3D ---------- */
