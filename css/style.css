@@ -349,20 +349,24 @@ header.shrink .logo-img {
 /* =====================================================================
    7. ABERTURA (primeira tela)
    ===================================================================== */
+/* A primeira tela ocupa a altura da janela; se o conteúdo não couber,
+   ela cresce em vez de deixar um elemento por cima do outro */
 .hero {
-  height: 100vh;
-  height: 100svh;
-  min-height: 600px;
+  min-height: 100vh;
+  min-height: 100svh;
   display: flex;
+  flex-direction: column;
   align-items: center;
   justify-content: center;
   text-align: center;
   position: relative;
+  padding: 96px 0 26px;
 }
 
 .hero-in {
   will-change: transform,opacity,filter;
   padding: 0 20px;
+  margin: auto 0;   /* centraliza no espaço acima do "Role para montar" */
 }
 
 .chip {
@@ -394,7 +398,8 @@ header.shrink .logo-img {
 }
 
 .hero h1 {
-  font-size: clamp(3rem,9vw,8.4rem);
+  /* cresce com a largura, mas encolhe em telas baixas (notebook) */
+  font-size: clamp(3rem, min(9vw, 14vh), 8.4rem);
   font-weight: 800;
   letter-spacing: -.05em;
   line-height: .92;
@@ -456,11 +461,10 @@ header.shrink .logo-img {
   }
 }
 
+/* "Role para montar": fica sempre abaixo do conteúdo, nunca por cima */
 .scroll-cue {
-  position: absolute;
-  left: 50%;
-  bottom: 28px;
-  transform: translateX(-50%);
+  flex: none;
+  margin-top: 28px;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -1549,6 +1553,35 @@ footer {
   }
   html {
     scroll-behavior: auto;
+  }
+}
+
+/* Telas baixas (notebook, celular pequeno): espaçamentos menores na abertura
+   para o título, os botões, o selo e o "Role para montar" caberem juntos */
+@media (max-height:740px) {
+  .hero {
+    padding-top: 78px;
+    padding-bottom: 16px;
+  }
+
+  .hero h1 {
+    margin: 16px auto 14px;
+  }
+
+  .hero p.lead {
+    margin-bottom: 22px;
+  }
+
+  .gbadge {
+    margin-top: 16px;
+  }
+
+  .scroll-cue {
+    margin-top: 16px;
+  }
+
+  .scroll-cue i {
+    height: 26px;
   }
 }
 
