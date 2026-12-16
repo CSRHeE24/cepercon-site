@@ -12,6 +12,9 @@ Site institucional da **Cepercon Pré-Moldados** (Imbuia/SC): estruturas pré-mo
 - **Obras realizadas** em carrossel (fotos do Instagram da Cepercon, com link para cada post).
 - **Produtos** com imagens 3D geradas no navegador (pilares, vigas, placas, braços, sapatas, escadas, terças e lajes).
 - **Orçamento pelo WhatsApp**: todos os botões e o formulário abrem uma conversa com a mensagem pronta.
+- **Simulador de galpão**: o cliente informa as medidas, vê a planta e a estimativa de peças, e envia tudo pelo WhatsApp.
+- **Google**: selo com a nota, endereço, horário com "aberto agora", mapa e rota; dados de empresa local para as buscas.
+- **Celular**: barra fixa com "Ligar" e "Orçamento no WhatsApp".
 
 ## Estrutura
 
@@ -39,6 +42,9 @@ prompt-melhorias-vendas.md  próximos passos (funções de vendas)
 | Quero mudar… | Arquivo | Onde |
 |---|---|---|
 | Número do WhatsApp, telefone, Instagram | `js/config.js` | bloco **Contato** |
+| Nota do Google, endereço, horário, mapa | `js/config.js` | bloco **google** (manter igual ao Perfil da Empresa) |
+| Regras do simulador de galpão | `js/config.js` | bloco **simulador** |
+| Imagem que aparece ao compartilhar o link | `assets/og-cepercon.jpg` | 1200×630 px |
 | Mensagem que abre no WhatsApp | `js/config.js` | bloco **Mensagens** |
 | Produtos (nome, texto, imagem 3D) | `js/config.js` | lista **produtos** — uma linha por produto |
 | Obras do carrossel | `js/config.js` | lista **obras** — uma linha por obra; foto em `assets/obras/` |

@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://csrhee24.github.io/cepercon-site/sitemap.xml

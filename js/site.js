@@ -5,8 +5,10 @@
     1. Utilidades
     2. WhatsApp (links e formulário)
     3. Produtos (monta os cartões)
+    3b. Simulador de galpão
     4. Obras (monta e controla o carrossel)
     5. Contatos e ano do rodapé
+    5b. Google: nota, endereço, horário e mapa
     6. Menu do celular
     7. Animação de entrada e contadores
     8. Texto que acende (Quem somos)
@@ -90,6 +92,80 @@ byId('listaProdutos').innerHTML = CONFIG.produtos.map((p, i) => `
 // Lista "Produto de interesse" do formulário
 byId('f-prod').innerHTML = [...CONFIG.produtos.map(p => p.nome), CONFIG.produtoOutro]
   .map(nome => `<option>${nome}</option>`).join('');
+
+
+/* ---------- 3b. Simulador de galpão ---------- */
+// Estimativa simples das peças a partir das medidas. Regras em CONFIG.simulador.
+const SIM = CONFIG.simulador;
+const sC = byId('simC'), sL = byId('simL'), sH = byId('simH'), sMez = byId('simMez'), sFech = byId('simFech');
+const fmt = n => n.toLocaleString('pt-BR', { maximumFractionDigits: 1 });
+let vao = SIM.vaoPadrao;
+
+sC.value = SIM.inicial.comprimento; sL.value = SIM.inicial.largura; sH.value = SIM.inicial.altura;
+sMez.checked = SIM.inicial.mezanino; sFech.checked = SIM.inicial.fechamento;
+const vaosEl = byId('simVaos');
+vaosEl.innerHTML = SIM.vaos.map(v => `<button type="button" role="radio" class="vao" data-v="${v}">${fmt(v)} m</button>`).join('');
+
+function calcularGalpao(){
+  const C = +sC.value, L = +sL.value, H = +sH.value, mez = sMez.checked, fech = sFech.checked;
+  const nx = Math.max(1, Math.ceil(C / vao));               // vãos no comprimento
+  const ny = Math.max(1, Math.ceil(L / vao));               // vãos na largura
+  const pilaresContorno = 2 * (nx + 1) + 2 * (ny - 1);
+  const pilaresInternos = mez ? (nx - 1) * (ny - 1) : 0;    // mezanino precisa de pilares no meio
+  const pilares = pilaresContorno + pilaresInternos;
+  const vigas = 2 * nx + 2 * ny + (mez ? nx * (ny + 1) + ny * (nx + 1) : 0);
+  const tercas = (Math.ceil(L / SIM.espacoTercas) + 1) * nx;
+  const placas = fech ? Math.ceil(2 * (C + L) / vao) * Math.ceil(H / SIM.alturaPlaca) : 0;
+  return { C, L, H, mez, fech, nx, ny, pilares, sapatas: pilares, vigas, tercas, placas, area: C * L };
+}
+
+// Planta vista de cima: contorno, pilares e cumeeira
+function desenharPlanta(g){
+  const W = 400, Hh = 220, pad = 34;
+  const esc = Math.min((W - pad * 2) / g.C, (Hh - pad * 2) / g.L);
+  const w = g.C * esc, h = g.L * esc, x0 = (W - w) / 2, y0 = (Hh - h) / 2;
+  const pts = [];
+  for (let i = 0; i <= g.nx; i++) { const x = x0 + w * i / g.nx; pts.push([x, y0], [x, y0 + h]); }
+  for (let j = 1; j < g.ny; j++) { const y = y0 + h * j / g.ny; pts.push([x0, y], [x0 + w, y]); }
+  if (g.mez) for (let i = 1; i < g.nx; i++) for (let j = 1; j < g.ny; j++) pts.push([x0 + w * i / g.nx, y0 + h * j / g.ny]);
+  const p = Math.max(3, Math.min(6, esc * .45));
+  byId('simPlanta').innerHTML = `
+    <defs><linearGradient id="simGr" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#5cc8ff" stop-opacity=".22"/><stop offset="1" stop-color="#2e68ff" stop-opacity=".08"/></linearGradient></defs>
+    <rect x="${x0}" y="${y0}" width="${w}" height="${h}" rx="3" fill="url(#simGr)" stroke="#5cc8ff" stroke-opacity=".7" stroke-width="1.5"/>
+    ${g.mez ? `<rect x="${x0 + 4}" y="${y0 + 4}" width="${w - 8}" height="${h - 8}" rx="2" fill="none" stroke="#9fe3ff" stroke-opacity=".35" stroke-dasharray="4 4"/>` : ''}
+    <line x1="${x0}" y1="${y0 + h / 2}" x2="${x0 + w}" y2="${y0 + h / 2}" stroke="#fff" stroke-opacity=".35" stroke-dasharray="6 5"/>
+    ${pts.map(([x, y]) => `<rect x="${x - p / 2}" y="${y - p / 2}" width="${p}" height="${p}" rx="1" fill="#fff"/>`).join('')}
+    <text x="${x0 + w / 2}" y="${y0 + h + 22}" text-anchor="middle">${fmt(g.C)} m</text>
+    <text x="${x0 - 12}" y="${y0 + h / 2}" text-anchor="middle" transform="rotate(-90 ${x0 - 12} ${y0 + h / 2})">${fmt(g.L)} m</text>`;
+}
+
+function mensagemSimulacao(g){
+  const pecas = [`${g.pilares} pilares`, `${g.sapatas} sapatas`, `${g.vigas} vigas`, `${g.tercas} terças`];
+  if (g.placas) pecas.push(`${g.placas} placas`);
+  return `Olá, Cepercon! Fiz uma simulação no site:\n` +
+    `• Galpão de ${fmt(g.C)} m × ${fmt(g.L)} m (${fmt(g.area)} m²), pé-direito ${fmt(g.H)} m\n` +
+    `• Distância entre pilares: ${fmt(vao)} m\n` +
+    `• Mezanino: ${g.mez ? 'sim' : 'não'} · Fechamento em placas: ${g.fech ? 'sim' : 'não'}\n` +
+    `Estimativa: ${pecas.join(', ')}.\nGostaria de um orçamento.`;
+}
+
+function atualizarSimulador(){
+  byId('simCv').textContent = fmt(+sC.value) + ' m';
+  byId('simLv').textContent = fmt(+sL.value) + ' m';
+  byId('simHv').textContent = fmt(+sH.value) + ' m';
+  [sC, sL, sH].forEach(r => r.style.setProperty('--p', ((r.value - r.min) / (r.max - r.min) * 100) + '%'));
+  vaosEl.querySelectorAll('.vao').forEach(b => { const on = +b.dataset.v === vao; b.classList.toggle('on', on); b.setAttribute('aria-checked', on); });
+  const g = calcularGalpao();
+  const itens = [['Área coberta', fmt(g.area) + ' m²'], ['Pilares', g.pilares], ['Sapatas', g.sapatas], ['Vigas', g.vigas], ['Terças', g.tercas]];
+  if (g.fech) itens.push(['Placas', g.placas]);
+  if (g.mez) itens.push(['Laje do mezanino', fmt(g.area) + ' m²']);
+  byId('simNums').innerHTML = itens.map(([r, v]) => `<div class="sim-n"><b>${v}</b><span>${r}</span></div>`).join('');
+  desenharPlanta(g);
+  byId('simEnviar').href = waUrl(mensagemSimulacao(g));
+}
+[sC, sL, sH, sMez, sFech].forEach(el => el.addEventListener('input', atualizarSimulador));
+vaosEl.addEventListener('click', e => { const b = e.target.closest('.vao'); if (b) { vao = +b.dataset.v; atualizarSimulador(); } });
+atualizarSimulador();
 
 
 /* ---------- 4. Obras (carrossel) ---------- */
@@ -188,6 +264,38 @@ document.querySelectorAll('.wa-link').forEach(a => {
   a.href = waUrl(a.dataset.produto ? msgProduto(a.dataset.produto) : CONFIG.mensagens.geral);
 });
 byId('ano').textContent = new Date().getFullYear();
+// Botões "Ligar"
+document.querySelectorAll('[data-tel]').forEach(a => { a.href = 'tel:' + CONFIG.telefoneLigar; });
+
+
+/* ---------- 5b. Google: nota, endereço, horário e mapa ---------- */
+const G = CONFIG.google;
+const ESTRELAS = '<span class="gstars" aria-hidden="true">★★★★★</span>';
+document.querySelectorAll('[data-google]').forEach(el => {
+  const k = el.dataset.google;
+  if (k === 'badge') { el.href = G.perfil; el.innerHTML = `${ESTRELAS}<b>${G.nota}</b> no Google · ${G.avaliacoes} avaliações`; }
+  else if (k === 'nota') { el.href = G.perfil; el.innerHTML = `${ESTRELAS} <b>${G.nota}</b> · ${G.avaliacoes} avaliações no Google`; }
+  else if (k === 'endereco') el.textContent = `${G.endereco} · ${G.cidade}`;
+  else if (k === 'enderecoCompleto') el.textContent = `${G.endereco}, ${G.cidade}, ${G.cep}`;
+  else if (k === 'horario') el.textContent = G.horarioTexto;
+});
+document.querySelectorAll('[data-google-href]').forEach(a => { a.href = G[a.dataset.googleHref]; });
+
+// "Aberto agora" pelo horário de Brasília
+function abertoAgora(){
+  const agora = new Date(new Date().toLocaleString('en-US', { timeZone: 'America/Sao_Paulo' }));
+  const dia = agora.getDay(), min = agora.getHours() * 60 + agora.getMinutes();
+  const emMin = s => { const [h, m] = s.split(':'); return +h * 60 + +m; };
+  return G.horarios.some(h => h.dias.includes(dia) && min >= emMin(h.abre) && min < emMin(h.fecha));
+}
+const statusEl = byId('statusAberto');
+const aberto = abertoAgora();
+statusEl.textContent = aberto ? 'Aberto agora' : 'Fechado agora';
+statusEl.classList.toggle('fechado', !aberto);
+
+// O mapa só carrega quando a pessoa chega perto dele (deixa o site mais leve)
+const mapa = byId('mapa');
+new IntersectionObserver((es, o) => { if (es[0].isIntersecting) { mapa.src = G.mapa; o.disconnect(); } }, { rootMargin: '800px' }).observe(mapa);
 
 
 /* ---------- 6. Menu do celular ---------- */
@@ -293,6 +401,7 @@ setChapter(0);
 
 
 /* ---------- 11. Efeitos ligados ao scroll ---------- */
+const mbar = byId('mbar');
 const prog = byId('progress'), heroIn = byId('heroIn'), introM = byId('introM'), shade = byId('shade');
 const story = byId('montagem');
 const steps = byId('steps'), stepEls = steps.querySelectorAll('.step'), rail = steps.querySelector('.rail i');
@@ -330,6 +439,9 @@ function onScroll(){
   prog.style.transform = `scaleX(${M.max > 0 ? y / M.max : 0})`;
   const shrink = y > 60;
   if (shrink !== ultimo.shrink) { header.classList.toggle('shrink', shrink); ultimo.shrink = shrink; }
+  // Barra do celular aparece depois da primeira tela
+  const barra = y > vh * .6;
+  if (barra !== ultimo.barra) { mbar.classList.toggle('show', barra); ultimo.barra = barra; }
 
   // Primeira tela: título encolhe, some e desfoca (só enquanto está visível)
   const h = clamp(y / (vh * .8), 0, 1);

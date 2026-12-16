@@ -22,6 +22,28 @@ const CONFIG = {
   instagram: 'https://www.instagram.com/ceperconpremoldados/',
   instagramNome: '@ceperconpremoldados',
 
+  // Telefone para o botão "Ligar" (só dígitos, com +55)
+  telefoneLigar: '+5547984852333',
+
+  /* ---------- Empresa no Google (copiado do Perfil da Empresa) ---------- */
+  // Mantenha igual ao Google: quando site e perfil batem, o Google confia mais.
+  // Atualize a nota e o número de avaliações de vez em quando.
+  google: {
+    nota: '5,0',
+    avaliacoes: 11,
+    endereco: 'Travessia Urbana, Vista Alegre',
+    cidade: 'Imbuia - SC',
+    cep: '88440-000',
+    // Dia: 0 = domingo, 1 = segunda ... 6 = sábado. Dias fora da lista = fechado
+    horarios: [
+      { dias: [1, 2, 3, 4, 5], abre: '07:00', fecha: '18:00' },
+    ],
+    horarioTexto: 'Segunda a sexta, das 7h às 18h',
+    perfil: 'https://maps.google.com/?cid=9657252183214477113',          // abre o perfil (avaliações)
+    rota: 'https://www.google.com/maps/dir/?api=1&destination=-27.5157741,-49.4567562',
+    mapa: 'https://www.google.com/maps?q=Cepercon%20Pr%C3%A9-moldados%2C%20Imbuia%20-%20SC&ll=-27.5157741,-49.4567562&z=15&output=embed',
+  },
+
   /* ---------- Mensagens que abrem no WhatsApp ---------- */
   mensagens: {
     // Botões "Orçamento", "Solicitar orçamento", botão verde flutuante...
@@ -52,6 +74,17 @@ const CONFIG = {
   ],
   // Última opção da lista "Produto de interesse" do formulário
   produtoOutro: 'Outro / sob medida',
+
+  /* ---------- Simulador de galpão ---------- */
+  // Regras usadas para estimar as peças. Ajuste com a Cepercon para
+  // ficar igual ao jeito que vocês projetam. A conta não mostra preço.
+  simulador: {
+    vaos: [5, 6, 7.5],     // opções de distância entre pilares (m)
+    vaoPadrao: 6,
+    alturaPlaca: 0.5,      // altura de cada placa de fechamento (m)
+    espacoTercas: 1.5,     // distância entre terças no telhado (m)
+    inicial: { comprimento: 30, largura: 15, altura: 6, mezanino: false, fechamento: true },
+  },
 
   /* ---------- Obras do carrossel ---------- */
   // tipo:   etiqueta pequena (ex.: Galpão, Muros)
